@@ -1060,46 +1060,46 @@
         }
       }
     },
-    "系统 App 中立即复制": {
+    "更好的复制体验（不稳定）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy immediately in system apps"
+            "value": "Better Copy Experience (Experimental)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统 App 中立即复制"
+            "value": "更好的复制体验（不稳定）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在系統 App 中立即複製"
+            "value": "更好的複製體驗（不穩定）"
           }
         }
       }
     },
-    "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。": {
+    "macOS 27 后，在系统 App 中需要再松开右键和左键才能复制，这个功能旨在解决这个问题。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy right away on right-click in Apple system apps without releasing the left button. Clicking already selected text or filenames may clear selection or trigger rename."
+            "value": "Starting with macOS 27, system apps require releasing both right and left buttons to copy. This option aims to restore immediate copying."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。"
+            "value": "macOS 27 后，在系统 App 中需要再松开右键和左键才能复制，这个功能旨在解决这个问题。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟後在系統 App 中點擊右鍵直接複製，無需鬆開左鍵；點擊已選取文字或檔名時可能取消選取或觸發重新命名。"
+            "value": "macOS 27 後，在系統 App 中需要再鬆開右鍵和左鍵才能複製，這個功能旨在解決這個問題。"
           }
         }
       }

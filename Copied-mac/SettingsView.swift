@@ -521,7 +521,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
 
                 if #available(macOS 27.0, *), copyGestureEnabled && isGestureTrusted {
-                    Toggle(String(localized: "系统 App 中立即复制"), isOn: Binding(
+                    Toggle(String(localized: "更好的复制体验（不稳定）"), isOn: Binding(
                         get: { immediateSystemAppCopy },
                         set: { enabled in
                             immediateSystemAppCopy = enabled
@@ -529,7 +529,7 @@ struct SettingsView: View {
                         }
                     ))
 
-                    Text(String(localized: "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。"))
+                    Text(String(localized: "macOS 27 后，在系统 App 中需要再松开右键和左键才能复制，这个功能旨在解决这个问题。"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
