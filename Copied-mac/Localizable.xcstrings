@@ -1060,6 +1060,50 @@
         }
       }
     },
+    "系统 App 中立即复制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy immediately in system apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统 App 中立即复制"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在系統 App 中立即複製"
+          }
+        }
+      }
+    },
+    "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy right away on right-click in Apple system apps without releasing the left button. Clicking already selected text or filenames may clear selection or trigger rename."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後在系統 App 中點擊右鍵直接複製，無需鬆開左鍵；點擊已選取文字或檔名時可能取消選取或觸發重新命名。"
+          }
+        }
+      }
+    },
     "功能": {
       "localizations": {
         "en": {

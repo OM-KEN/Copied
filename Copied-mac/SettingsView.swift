@@ -47,6 +47,8 @@ struct SettingsView: View {
 
     // ── Copy Gesture ───────────────────────────────────────
     @AppStorage("copyGestureEnabled") private var copyGestureEnabled = false
+    @AppStorage(CopyGestureStateMachine.immediateSystemAppCopyKey)
+    private var immediateSystemAppCopy = false
     @State private var selectedTab = "general"
     @State private var isGestureTrusted = AXIsProcessTrusted()
     @State private var showPermissionRequestAlert = false
@@ -506,13 +508,31 @@ struct SettingsView: View {
 
                 Group {
                     if #available(macOS 27.0, *) {
-                        Text(String(localized: "按住左键时点击右键 → 自动 ⌘C 复制（系统 App 需松开左键）"))
+                        Text(
+                            immediateSystemAppCopy
+                                ? String(localized: "按住左键时点击右键 → 自动 ⌘C 复制")
+                                : String(localized: "按住左键时点击右键 → 自动 ⌘C 复制（系统 App 需松开左键）")
+                        )
                     } else {
                         Text("按住左键时点击右键 → 自动 ⌘C 复制")
                     }
                 }
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                if #available(macOS 27.0, *), copyGestureEnabled && isGestureTrusted {
+                    Toggle(String(localized: "系统 App 中立即复制"), isOn: Binding(
+                        get: { immediateSystemAppCopy },
+                        set: { enabled in
+                            immediateSystemAppCopy = enabled
+                            CopyGestureManager.shared.setImmediateSystemAppCopy(enabled)
+                        }
+                    ))
+
+                    Text(String(localized: "开启后在系统 App 中点右键直接复制，无需松开左键；点击已选中文字或文件名时可能取消选区或触发重命名。"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } header: {
                 Text("功能")
             }

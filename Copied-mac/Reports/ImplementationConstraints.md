@@ -97,7 +97,7 @@
 - 修饰键按左右真实 keyCode 跟踪。第一次按下至最终松开间出现普通键、其他修饰键、鼠标或滚轮即取消；键盘路径不要求辅助功能权限。
 - 鼠标输入统一走 `GlobalMouseEventCoordinator` 与 HID 计数；不得新增 Event Tap 或左键 NSEvent monitor。System Settings 前台时销毁活动 Tap；只有 timeout 且权限仍有效才重启，用户输入禁用或权限失效保持关闭。
 - 侧键和左右键复制需要辅助功能权限。授权成功后提示退出重开；`ApplicationRelauncher` 必须先确认非激活新实例启动成功，再退出旧实例。
-- 左+右复制只处理四类鼠标事件；rightDown 命中时立即吞掉，rightUp 仅作 WindowServer 吞掉 down 的兜底。仅 macOS 27+ 且识别时前台 App 的 bundle ID 以 `com.apple.` 开头时，在放行真实 leftUp 后 15ms 发送完整 ⌘C；第三方、未知 bundle ID 和旧系统仍在命中后 15ms 发送，每次手势最多一次。时序按每次识别绑定，不能全局固定或在 leftUp 重算。请求绑定识别时的前台 PID 与 generation；停止、重置、再次 leftDown 或前台激活均使旧请求失效。激活通知只取消请求，保留尚未触发的左键按住状态。先松左键导致源 App 菜单无法拦截是已知限制。
+- 左+右复制只处理四类鼠标事件；rightDown 命中时立即吞掉，rightUp 仅作 WindowServer 吞掉 down 的兜底，且绝不吞掉 rightUp（避免卡死 WindowServer 右键按下位）。第三方、未知 bundle ID 和旧系统仍在命中后 15ms 发送完整 ⌘C，每次手势最多一次。仅 macOS 27+ 且识别时前台 App 的 bundle ID 以 `com.apple.` 开头时受 `copyGestureImmediateSystemAppCopy`（默认 false）控制：关闭时在放行真实 leftUp 后 15ms 发送 ⌘C；开启时在命中瞬间以自定义 `eventSourceUserData` 标记向 `.cghidEventTap` 发送合成 leftUp（回环事件放行、后续物理 leftUp 吞掉一次，rightDown 命中还吞掉一次 WindowServer 补发的幽灵 rightDown）并在 25ms 后发送 ⌘C。时序与策略按每次识别绑定，不能全局固定或在 leftUp 重算；切换设置立即生效并取消旧待发请求。请求绑定识别时的前台 PID 与 generation；停止、重置、再次 leftDown 或前台激活均使旧请求失效。激活通知只取消请求，保留尚未触发的左键按住状态与已触发的尾部事件吞噬状态。先松左键导致源 App 菜单无法拦截是已知限制。
 
 ## 设置、更新与反馈
 
