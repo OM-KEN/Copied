@@ -840,6 +840,7 @@ struct AppBehaviorTests {
         inlineActionButtonsKeepReadableTitle()
         try textFallbackPreservesUnicodeBoundary()
         try pluginReplacementIsValidatedBeforeInstallation()
+        sourceAppIconCacheFollowsProcessInstance()
         replayRequiresShownReadyContent()
         replayKeepsContentActionsAndResults()
         replayExpirationDoesNotRenew()
@@ -3032,5 +3033,72 @@ struct AppBehaviorTests {
                "uninstall left active plugin state")
         let residue = try manager.contentsOfDirectory(atPath: installed.path)
         expect(residue.isEmpty, "staging residue remains")
+    }
+
+    private static func sourceAppIconCacheFollowsProcessInstance() {
+        let bundleID = "test.source-icon.\(UUID().uuidString)"
+        let t1 = Date(timeIntervalSince1970: 1_700_000_000)
+        let t2 = Date(timeIntervalSince1970: 1_700_000_060)
+
+        let keyProcess1 = SourceAppDetector.cacheKey(
+            bundleIdentifier: bundleID,
+            processIdentifier: 1001,
+            launchDate: t1
+        )
+        let keyProcess2 = SourceAppDetector.cacheKey(
+            bundleIdentifier: bundleID,
+            processIdentifier: 1002,
+            launchDate: t2
+        )
+        let keyReusedPID = SourceAppDetector.cacheKey(
+            bundleIdentifier: bundleID,
+            processIdentifier: 1001,
+            launchDate: t2
+        )
+        defer {
+            SourceAppDetector.invalidateIcon(forKey: keyProcess1)
+            SourceAppDetector.invalidateIcon(forKey: keyProcess2)
+            SourceAppDetector.invalidateIcon(forKey: keyReusedPID)
+        }
+
+        expect(keyProcess1 != keyProcess2, "restarted app with new PID reused old icon cache key")
+        expect(keyProcess1 != keyReusedPID, "restarted app reusing PID with new launchDate reused old icon cache key")
+
+        let oldIcon = NSImage(size: NSSize(width: 16, height: 16))
+        let updatedIcon = NSImage(size: NSSize(width: 32, height: 32))
+        var loadCount = 0
+
+        let first = SourceAppDetector.cachedIcon(forKey: keyProcess1) {
+            loadCount += 1
+            return oldIcon
+        }
+        let repeated = SourceAppDetector.cachedIcon(forKey: keyProcess1) {
+            loadCount += 1
+            return updatedIcon
+        }
+        expect(first === oldIcon && repeated === oldIcon && loadCount == 1,
+               "same running process did not reuse cached icon")
+
+        let afterUpgrade = SourceAppDetector.cachedIcon(forKey: keyProcess2) {
+            loadCount += 1
+            return updatedIcon
+        }
+        expect(afterUpgrade === updatedIcon && loadCount == 2,
+               "restarted process did not load updated icon")
+
+        let afterPIDReuse = SourceAppDetector.cachedIcon(forKey: keyReusedPID) {
+            loadCount += 1
+            return updatedIcon
+        }
+        expect(afterPIDReuse === updatedIcon && loadCount == 3,
+               "PID reuse with new launchDate did not load updated icon")
+
+        SourceAppDetector.invalidateIcon(forKey: keyProcess1)
+        let reloaded = SourceAppDetector.cachedIcon(forKey: keyProcess1) {
+            loadCount += 1
+            return updatedIcon
+        }
+        expect(reloaded === updatedIcon && loadCount == 4,
+               "invalidated process key was not evicted from icon cache")
     }
 }

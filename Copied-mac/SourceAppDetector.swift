@@ -72,13 +72,27 @@ enum SourceAppDetector {
     }
 
     private static func cachedIcon(for application: NSRunningApplication) -> NSImage? {
-        let cacheKey = cacheKey(for: application)
+        cachedIcon(forKey: cacheKey(for: application)) {
+            application.icon
+        }
+    }
+
+    static func invalidateIcon(for application: NSRunningApplication?) {
+        guard let application else { return }
+        invalidateIcon(forKey: cacheKey(for: application))
+    }
+
+    static func cachedIcon(forKey cacheKey: NSString, loadIcon: () -> NSImage?) -> NSImage? {
         if let icon = iconCache.object(forKey: cacheKey) {
             return icon
         }
-        guard let icon = application.icon else { return nil }
+        guard let icon = loadIcon() else { return nil }
         iconCache.setObject(icon, forKey: cacheKey)
         return icon
+    }
+
+    static func invalidateIcon(forKey cacheKey: NSString) {
+        iconCache.removeObject(forKey: cacheKey)
     }
 
     private static func storeCachedSnapshot(_ source: SourceAppInfo) {
@@ -87,7 +101,21 @@ enum SourceAppDetector {
         sourceLock.unlock()
     }
 
+    static func cacheKey(
+        bundleIdentifier: String?,
+        processIdentifier: pid_t,
+        launchDate: Date?
+    ) -> NSString {
+        let appID = bundleIdentifier ?? "unknown"
+        let launchStamp = launchDate.map { String($0.timeIntervalSince1970.bitPattern) } ?? "none"
+        return "\(appID):pid=\(processIdentifier):launch=\(launchStamp)" as NSString
+    }
+
     private static func cacheKey(for application: NSRunningApplication) -> NSString {
-        (application.bundleIdentifier ?? "pid:\(application.processIdentifier)") as NSString
+        cacheKey(
+            bundleIdentifier: application.bundleIdentifier,
+            processIdentifier: application.processIdentifier,
+            launchDate: application.launchDate
+        )
     }
 }

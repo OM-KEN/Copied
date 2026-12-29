@@ -160,6 +160,11 @@ struct InteractionWiringTests {
                 && appSource.contains("SourceAppDetector.prepareIcon(for: application)"),
             "newly activated source app icons are prepared before the next copy"
         )
+        expect(
+            launchSource?.contains("NSWorkspace.didTerminateApplicationNotification") == true
+                && appSource.contains("SourceAppDetector.invalidateIcon(for: application)"),
+            "terminated source apps evict their cached icon entries"
+        )
 
         let sourceDetectorSource = try! String(
             contentsOfFile: "SourceAppDetector.swift",

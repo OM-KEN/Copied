@@ -237,6 +237,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSWorkspace.didActivateApplicationNotification,
             object: nil
         )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(handleWorkspaceApplicationTermination(_:)),
+            name: NSWorkspace.didTerminateApplicationNotification,
+            object: nil
+        )
 
         // Copy gesture — restore only a prior user request backed by current permission.
         let gestureTrusted = AXIsProcessTrusted()
@@ -273,6 +279,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             as? NSRunningApplication
         updateGlobalMouseEventTapSuspension(for: application?.bundleIdentifier)
         SourceAppDetector.prepareIcon(for: application)
+    }
+
+    @objc private func handleWorkspaceApplicationTermination(_ notification: Notification) {
+        let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+            as? NSRunningApplication
+        SourceAppDetector.invalidateIcon(for: application)
     }
 
     private func updateGlobalMouseEventTapSuspension(for bundleIdentifier: String?) {

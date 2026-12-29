@@ -19,7 +19,7 @@
 `changeCount` → 缓存来源与黑名单门 → 快照设置并做候选判断 → 隐私类型门 → 普通内容的默认/全允许路径同步显示 pending 或仅提醒 → base read 再查隐私类型 → 每个 revision 的声音终态 → enrichment / detection / action → 展示分类 → 轻打扰去重 → 更新完整卡片或按样式显示仅提醒。
 
 - revision 身份只用 `ClipboardRevision(generation, changeCount)`；视觉指纹只用于轻打扰去重，后台按需准备的完整内容摘要只用于连击相等判断，两者均不得参与 revision 身份。
-- `SourceAppDetector` 先提供缓存快照，base content 到达后再补齐来源信息；不要把来源检测排在剪贴板读取之后。
+- `SourceAppDetector` 先提供缓存快照，base content 到达后再补齐来源信息；不要把来源检测排在剪贴板读取之后。来源图标缓存按运行进程实例（`bundleIdentifier` + `processIdentifier` + `launchDate`）区分，并在应用退出时清理对应缓存，避免应用更新或重启后残留旧图标。
 
 ## 启动首响应
 
