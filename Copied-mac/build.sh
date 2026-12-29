@@ -5,7 +5,11 @@ APP_NAME="Copied"
 BUILD_DIR=".build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
+FRAMEWORKS_DIR="$APP_BUNDLE/Contents/Frameworks"
 RESOURCES_DIR="$APP_BUNDLE/Contents/Resources"
+SPARKLE_FRAMEWORK_SRC="Vendor/Sparkle/Sparkle.framework"
+SPARKLE_FRAMEWORK_DST="$FRAMEWORKS_DIR/Sparkle.framework"
+SPARKLE_LICENSE_SRC="Vendor/licenses/Sparkle-LICENSE.txt"
 FINGERPRINT="$BUILD_DIR/.source_fingerprint"
 VERSION_FILE="VERSION"
 VERSION=$(tr -d '[:space:]' < "$VERSION_FILE")
@@ -99,6 +103,14 @@ done < <(find Copied.icon/Assets -type f -print0)
 
 RESOURCES=(Info.plist Localizable.xcstrings "${ICON_FILES[@]}")
 
+test -s "$SPARKLE_FRAMEWORK_SRC/Versions/B/Sparkle"
+test -s "$SPARKLE_LICENSE_SRC"
+SPARKLE_FILES=(
+    "$SPARKLE_FRAMEWORK_SRC/Versions/B/Sparkle"
+    "$SPARKLE_FRAMEWORK_SRC/Versions/B/Resources/Info.plist"
+    "$SPARKLE_LICENSE_SRC"
+)
+
 # build.sh 自身和 SVG 源文件也纳入指纹
 BUILD_FILES=(build.sh Copied.svg VERSION)
 
@@ -106,7 +118,7 @@ echo "🔨 Building Copied..."
 
 # ── Fingerprint check (skip compilation if nothing changed) ──
 NPROC=$(sysctl -n hw.ncpu)
-NEW_FP=$(shasum -a 256 "${SOURCES[@]}" "${RESOURCES[@]}" "${BUILD_FILES[@]}" | LC_ALL=C sort | shasum -a 256)
+NEW_FP=$(shasum -a 256 "${SOURCES[@]}" "${RESOURCES[@]}" "${BUILD_FILES[@]}" "${SPARKLE_FILES[@]}" | LC_ALL=C sort | shasum -a 256)
 OLD_FP=$(cat "$FINGERPRINT" 2>/dev/null || echo "")
 
 if [[ "$NEW_FP" == "$OLD_FP" ]] && [[ -f "$MACOS_DIR/$APP_NAME" ]]; then
@@ -117,17 +129,20 @@ fi
 # ── Clean & compile ─────────────────────────────────────────
 rm -f "$FINGERPRINT"
 rm -rf "$APP_BUNDLE"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+mkdir -p "$MACOS_DIR" "$FRAMEWORKS_DIR" "$RESOURCES_DIR/Licenses"
 
 swiftc -O \
     -num-threads "$NPROC" \
     -o "$MACOS_DIR/$APP_NAME" \
     -target arm64-apple-macosx14.0 \
+    -F Vendor/Sparkle \
     -framework SwiftUI \
     -framework AppKit \
     -framework QuickLookThumbnailing \
     -framework ImageIO \
     -framework ServiceManagement \
+    -framework Sparkle \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     "${SOURCES[@]}"
 
 # Copy Info.plist
@@ -155,8 +170,19 @@ xcrun actool Copied.icon --compile "$RESOURCES_DIR" \
   --platform macosx \
   --output-partial-info-plist /tmp/copied-icon-plist.plist
 
-# Sign with Apple Development certificate (stable TCC identity across rebuilds)
-codesign -s "Apple Development" -f "$APP_BUNDLE"
+# Embed Sparkle framework and third-party license
+ditto "$SPARKLE_FRAMEWORK_SRC" "$SPARKLE_FRAMEWORK_DST"
+cp "$SPARKLE_LICENSE_SRC" "$RESOURCES_DIR/Licenses/Sparkle-LICENSE.txt"
+
+# Sign inside-out with Apple Development certificate (stable TCC identity across rebuilds)
+SIGN_IDENTITY="${COPIED_SIGN_IDENTITY:-Apple Development}"
+codesign --force --sign "$SIGN_IDENTITY" "$SPARKLE_FRAMEWORK_DST/Versions/B/XPCServices/Installer.xpc"
+codesign --force --sign "$SIGN_IDENTITY" "$SPARKLE_FRAMEWORK_DST/Versions/B/XPCServices/Downloader.xpc"
+codesign --force --sign "$SIGN_IDENTITY" "$SPARKLE_FRAMEWORK_DST/Versions/B/Autoupdate"
+codesign --force --sign "$SIGN_IDENTITY" "$SPARKLE_FRAMEWORK_DST/Versions/B/Updater.app"
+codesign --force --sign "$SIGN_IDENTITY" "$SPARKLE_FRAMEWORK_DST"
+codesign --force --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
 
 # Store fingerprint for next build
 echo "$NEW_FP" > "$FINGERPRINT"

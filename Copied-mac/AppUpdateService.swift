@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import Sparkle
 
 enum AppVersion {
     static var currentString: String {
@@ -22,9 +23,10 @@ enum AppUpdateStatus: Equatable {
 }
 
 final class AppUpdateService: ObservableObject {
-    static let shared = AppUpdateService()
+    static let shared = AppUpdateService(useSparkleIfConfigured: true)
 
     static let automaticRemindersKey = "automaticUpdateRemindersEnabled"
+    static let sparkleLastCheckTimeKey = "SULastCheckTime"
     private static let lastSuccessfulCheckKey = "appUpdateLastSuccessfulCheck"
     private static let lastFailedCheckKey = "appUpdateLastFailedCheck"
     private static let lastToastReminderKey = "appUpdateLastToastReminder"
@@ -41,7 +43,14 @@ final class AppUpdateService: ObservableObject {
     @Published private(set) var availableRelease: AppRelease?
     @Published private(set) var hasPendingToastReminder = false
     @Published private(set) var automaticRemindersEnabled: Bool
+    @Published private(set) var automaticallyDownloadsUpdates = false
+    @Published private(set) var lastUpdateCheckDate: Date?
 
+    let usesSparkle: Bool
+
+    private var sparkleController: SPUStandardUpdaterController?
+    private var sparkleDelegate: SparkleBridgeDelegate?
+    private var sparkleStarted = false
     private var automaticTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var dataTask: URLSessionDataTask?
@@ -59,13 +68,17 @@ final class AppUpdateService: ObservableObject {
     init(
         defaults: UserDefaults = .standard,
         session: URLSession = .shared,
-        currentVersionProvider: @escaping () -> SemanticVersion? = { AppVersion.current }
+        currentVersionProvider: @escaping () -> SemanticVersion? = { AppVersion.current },
+        useSparkleIfConfigured: Bool = false
     ) {
         self.defaults = defaults
         self.session = session
         self.currentVersionProvider = currentVersionProvider
+        self.usesSparkle = useSparkleIfConfigured && SparkleConfiguration.from(bundle: .main) != nil
         defaults.register(defaults: [Self.automaticRemindersKey: true])
         automaticRemindersEnabled = defaults.object(forKey: Self.automaticRemindersKey) as? Bool ?? true
+        lastUpdateCheckDate = defaults.object(forKey: Self.sparkleLastCheckTimeKey) as? Date
+            ?? defaults.object(forKey: Self.lastSuccessfulCheckKey) as? Date
         restoreCachedRelease()
     }
 
@@ -74,6 +87,14 @@ final class AppUpdateService: ObservableObject {
     }
 
     func startAutomaticChecks() {
+        if usesSparkle {
+            ensureSparkleStarted()
+            if let updater = sparkleController?.updater {
+                updater.automaticallyChecksForUpdates = automaticRemindersEnabled
+                automaticallyDownloadsUpdates = updater.automaticallyDownloadsUpdates
+            }
+            return
+        }
         guard automaticRemindersEnabled else { return }
         installAutomaticTriggersIfNeeded()
         presentImportantUpdateIfNeeded()
@@ -83,6 +104,16 @@ final class AppUpdateService: ObservableObject {
     func setAutomaticRemindersEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: Self.automaticRemindersKey)
         automaticRemindersEnabled = enabled
+        if usesSparkle {
+            ensureSparkleStarted()
+            sparkleController?.updater.automaticallyChecksForUpdates = enabled
+            if enabled {
+                if availableRelease != nil { hasPendingToastReminder = true }
+            } else {
+                hasPendingToastReminder = false
+            }
+            return
+        }
         if enabled {
             installAutomaticTriggersIfNeeded()
             if availableRelease != nil { hasPendingToastReminder = true }
@@ -101,7 +132,28 @@ final class AppUpdateService: ObservableObject {
         }
     }
 
+    func setAutomaticallyDownloadsUpdates(_ enabled: Bool) {
+        automaticallyDownloadsUpdates = enabled
+        guard usesSparkle else { return }
+        ensureSparkleStarted()
+        sparkleController?.updater.automaticallyDownloadsUpdates = enabled
+    }
+
+    func checkForUpdatesInteractively() {
+        if usesSparkle {
+            ensureSparkleStarted()
+            NSApp.activate(ignoringOtherApps: true)
+            sparkleController?.checkForUpdates(nil)
+            return
+        }
+        checkManually()
+    }
+
     func checkManually() {
+        if usesSparkle {
+            checkForUpdatesInteractively()
+            return
+        }
         performCheck(manual: true)
     }
 
@@ -125,6 +177,83 @@ final class AppUpdateService: ObservableObject {
         policy.recordDisplayed(at: date)
         defaults.set(policy.lastDisplayedAt, forKey: Self.lastToastReminderKey)
         hasPendingToastReminder = false
+    }
+
+    private func ensureSparkleStarted() {
+        guard usesSparkle else { return }
+        if sparkleController == nil {
+            let delegate = SparkleBridgeDelegate(service: self)
+            let controller = SPUStandardUpdaterController(
+                startingUpdater: false,
+                updaterDelegate: delegate,
+                userDriverDelegate: delegate
+            )
+            sparkleDelegate = delegate
+            sparkleController = controller
+        }
+        guard !sparkleStarted, let controller = sparkleController else { return }
+        sparkleStarted = true
+        controller.updater.automaticallyChecksForUpdates = automaticRemindersEnabled
+        automaticallyDownloadsUpdates = controller.updater.automaticallyDownloadsUpdates
+        refreshLastUpdateCheckDate()
+        controller.startUpdater()
+    }
+
+    fileprivate func refreshLastUpdateCheckDate() {
+        let latest = sparkleController?.updater.lastUpdateCheckDate
+            ?? (defaults.object(forKey: Self.sparkleLastCheckTimeKey) as? Date)
+            ?? (defaults.object(forKey: Self.lastSuccessfulCheckKey) as? Date)
+        if lastUpdateCheckDate != latest {
+            lastUpdateCheckDate = latest
+        }
+    }
+
+    fileprivate func handleSparkleFoundUpdate(_ item: SUAppcastItem, willShowSparkleUI: Bool = false) {
+        let versionString = item.displayVersionString.isEmpty ? item.versionString : item.displayVersionString
+        let parsedVersion = SemanticVersion(tag: versionString) ?? SemanticVersion(tag: item.versionString)
+        guard let version = parsedVersion else { return }
+        let pageURL: URL
+        if let infoURL = item.infoURL,
+           infoURL.scheme?.lowercased() == "https",
+           infoURL.host?.lowercased() == "github.com" {
+            pageURL = infoURL
+        } else {
+            pageURL = URL(string: "https://github.com/OM-KEN/Copied/releases/tag/v\(version.description)")
+                ?? AppRelease.defaultReleasesPageURL
+        }
+        let release = AppRelease(
+            version: version,
+            pageURL: pageURL,
+            isImportantUpdate: item.isCriticalUpdate,
+            releaseNotes: item.itemDescription ?? ""
+        )
+        availableRelease = release
+        cacheRelease(release)
+        status = .updateAvailable(version)
+        if willShowSparkleUI {
+            hasPendingToastReminder = false
+        } else if automaticRemindersEnabled {
+            hasPendingToastReminder = true
+        }
+        if let updater = sparkleController?.updater {
+            automaticallyDownloadsUpdates = updater.automaticallyDownloadsUpdates
+        }
+        refreshLastUpdateCheckDate()
+    }
+
+    fileprivate func handleSparkleDidNotFindUpdate() {
+        availableRelease = nil
+        hasPendingToastReminder = false
+        status = .upToDate
+        clearCachedRelease()
+        refreshLastUpdateCheckDate()
+    }
+
+    fileprivate func syncSparkleStateAfterCycle() {
+        if let updater = sparkleController?.updater {
+            automaticallyDownloadsUpdates = updater.automaticallyDownloadsUpdates
+        }
+        refreshLastUpdateCheckDate()
     }
 
     private func installAutomaticTriggersIfNeeded() {
@@ -267,6 +396,9 @@ final class AppUpdateService: ObservableObject {
         schedule.record(outcome, at: Date())
         defaults.set(schedule.lastSuccessfulCheck, forKey: Self.lastSuccessfulCheckKey)
         defaults.set(schedule.lastFailedCheck, forKey: Self.lastFailedCheckKey)
+        if let lastSuccessfulCheck = schedule.lastSuccessfulCheck {
+            lastUpdateCheckDate = lastSuccessfulCheck
+        }
     }
 
     private func restoreCachedRelease() {
@@ -333,5 +465,90 @@ final class AppUpdateService: ObservableObject {
         automaticTimer?.invalidate()
         automaticTimer = nil
         removeAutomaticObservers()
+    }
+}
+
+private final class SparkleBridgeDelegate: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    private weak var service: AppUpdateService?
+
+    init(service: AppUpdateService) {
+        self.service = service
+        super.init()
+    }
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater) -> Bool {
+        false
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        runOnMain { [weak self] in
+            self?.service?.handleSparkleFoundUpdate(item)
+        }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        runOnMain { [weak self] in
+            self?.service?.handleSparkleDidNotFindUpdate()
+        }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        runOnMain { [weak self] in
+            self?.service?.handleSparkleDidNotFindUpdate()
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
+        runOnMain { [weak self] in
+            self?.service?.syncSparkleStateAfterCycle()
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        runOnMain { [weak self] in
+            self?.service?.syncSparkleStateAfterCycle()
+        }
+    }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem,
+        andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        update.isCriticalUpdate
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool,
+        forUpdate update: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        runOnMain { [weak self] in
+            self?.service?.handleSparkleFoundUpdate(update, willShowSparkleUI: handleShowingUpdate)
+            if handleShowingUpdate {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+
+    func standardUserDriverWillShowModalAlert() {
+        runOnMain {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        runOnMain { [weak self] in
+            self?.service?.syncSparkleStateAfterCycle()
+        }
+    }
+
+    private func runOnMain(_ work: @escaping () -> Void) {
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
     }
 }

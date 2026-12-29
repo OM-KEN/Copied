@@ -77,7 +77,54 @@ struct AppUpdateModelsTests {
         expect(reminder.shouldDisplay(at: start.addingTimeInterval(86_400), automaticRemindersEnabled: true, hasAvailableUpdate: true, isLightReminderMode: false), "reminder boundary")
         expect(!reminder.shouldDisplay(at: start.addingTimeInterval(86_400), automaticRemindersEnabled: false, hasAvailableUpdate: true, isLightReminderMode: false), "reminder toggle")
 
+        sparkleConfigurationValidation()
+
         print("AppUpdateModelsTests: PASS")
+    }
+
+    private static func sparkleConfigurationValidation() {
+        let validKey = Data(repeating: 0x42, count: 32).base64EncodedString()
+        let config = SparkleConfiguration.from(infoDictionary: [
+            "SUFeedURL": SparkleConfiguration.defaultFeedURLString,
+            "SUPublicEDKey": validKey,
+        ])
+        expect(config?.feedURL.absoluteString == SparkleConfiguration.defaultFeedURLString, "trusted GitHub raw feed URL parses")
+        expect(config?.publicEDKey == validKey, "valid 32-byte EdDSA public key parses")
+
+        expect(
+            SparkleConfiguration.from(infoDictionary: [
+                "SUFeedURL": "http://raw.githubusercontent.com/OM-KEN/Copied/main/Copied-mac/appcast.xml",
+                "SUPublicEDKey": validKey,
+            ]) == nil,
+            "non-HTTPS feed URL is rejected"
+        )
+        expect(
+            SparkleConfiguration.from(infoDictionary: [
+                "SUFeedURL": "https://example.com/appcast.xml",
+                "SUPublicEDKey": validKey,
+            ]) == nil,
+            "untrusted feed host is rejected"
+        )
+        expect(
+            SparkleConfiguration.from(infoDictionary: [
+                "SUFeedURL": SparkleConfiguration.defaultFeedURLString,
+                "SUPublicEDKey": Data(repeating: 0x42, count: 16).base64EncodedString(),
+            ]) == nil,
+            "non-32-byte EdDSA public key is rejected"
+        )
+        expect(
+            SparkleConfiguration.from(infoDictionary: [
+                "SUFeedURL": SparkleConfiguration.defaultFeedURLString,
+                "SUPublicEDKey": "not-valid-base64!!!",
+            ]) == nil,
+            "malformed base64 public key is rejected"
+        )
+
+        let plistData = try! Data(contentsOf: URL(fileURLWithPath: "Info.plist"))
+        let plist = try! PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any]
+        let bundledConfig = SparkleConfiguration.from(infoDictionary: plist)
+        expect(bundledConfig?.feedURL.absoluteString == SparkleConfiguration.defaultFeedURLString, "Info.plist configures trusted Copied appcast feed")
+        expect(bundledConfig != nil, "Info.plist configures valid Sparkle EdDSA key")
     }
 
     private static func releaseNotesSelectLanguageAndPreserveContent() {

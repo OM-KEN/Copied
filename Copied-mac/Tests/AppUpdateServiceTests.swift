@@ -115,6 +115,7 @@ struct AppUpdateServiceTests {
         oldCacheDefaultsToOrdinaryUpdate()
         disabledImportantPromptsPreserveManualChecks()
         manualCheckDoesNotOpenImportantPrompt()
+        lastUpdateCheckDatePrefersSparkleTimestampAndFallsBackToLegacy()
         print("AppUpdateServiceTests: PASS")
     }
 
@@ -498,5 +499,21 @@ struct AppUpdateServiceTests {
         expect(service.status == .updateAvailable(SemanticVersion(tag: "2.10.0")!), "manual check retains its update-available status")
         expect(shown == 0, "manual checks retain their existing non-window feedback")
         service.stopForTesting()
+    }
+
+    private static func lastUpdateCheckDatePrefersSparkleTimestampAndFallsBackToLegacy() {
+        let defaults = makeDefaults()
+        let legacyDate = Date(timeIntervalSince1970: 1_700_000_000)
+        defaults.set(legacyDate, forKey: "appUpdateLastSuccessfulCheck")
+        let legacyService = makeService(defaults: defaults)
+        expect(!legacyService.usesSparkle, "unit test service defaults to non-Sparkle mode")
+        expect(legacyService.lastUpdateCheckDate == legacyDate, "falls back to legacy last check date")
+        legacyService.stopForTesting()
+
+        let sparkleDate = Date(timeIntervalSince1970: 1_700_100_000)
+        defaults.set(sparkleDate, forKey: AppUpdateService.sparkleLastCheckTimeKey)
+        let sparkleDateService = makeService(defaults: defaults)
+        expect(sparkleDateService.lastUpdateCheckDate == sparkleDate, "prefers Sparkle SULastCheckTime when present")
+        sparkleDateService.stopForTesting()
     }
 }

@@ -34,7 +34,44 @@ struct SemanticVersion: Comparable, Equatable, CustomStringConvertible {
     }
 }
 
+struct SparkleConfiguration: Equatable {
+    static let defaultFeedURLString = "https://raw.githubusercontent.com/OM-KEN/Copied/main/Copied-mac/appcast.xml"
+
+    let feedURL: URL
+    let publicEDKey: String
+
+    static func from(bundle: Bundle = .main) -> SparkleConfiguration? {
+        guard bundle.bundleURL.pathExtension.lowercased() == "app" else { return nil }
+        return from(infoDictionary: bundle.infoDictionary)
+    }
+
+    static func from(infoDictionary: [String: Any]?) -> SparkleConfiguration? {
+        guard let infoDictionary,
+              let feedURLString = infoDictionary["SUFeedURL"] as? String,
+              let feedURL = URL(string: feedURLString),
+              isTrustedFeedURL(feedURL),
+              let key = (infoDictionary["SUPublicEDKey"] as? String)?
+                  .trimmingCharacters(in: .whitespacesAndNewlines),
+              !key.isEmpty,
+              let keyData = Data(base64Encoded: key),
+              keyData.count == 32 else {
+            return nil
+        }
+        return SparkleConfiguration(feedURL: feedURL, publicEDKey: key)
+    }
+
+    static func isTrustedFeedURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else {
+            return false
+        }
+        return host == "raw.githubusercontent.com" || host == "github.com"
+    }
+}
+
 struct AppRelease: Equatable {
+    static let defaultReleasesPageURL = URL(string: "https://github.com/OM-KEN/Copied/releases")!
+
     let version: SemanticVersion
     let pageURL: URL
     let isImportantUpdate: Bool

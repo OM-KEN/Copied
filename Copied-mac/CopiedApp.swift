@@ -104,8 +104,12 @@ struct MenuBarContent: View {
                 SettingsNavigation.requestSettings()
             }
             Button {
-                SettingsNavigation.requestAboutTab()
-                SettingsNavigation.requestSettings()
+                if updateService.usesSparkle && updateService.showsMenuUpdateIndicator {
+                    updateService.checkForUpdatesInteractively()
+                } else {
+                    SettingsNavigation.requestAboutTab()
+                    SettingsNavigation.requestSettings()
+                }
             } label: {
                 if updateService.showsMenuUpdateIndicator {
                     Text(verbatim: MenuVersionTextFormatter.string(

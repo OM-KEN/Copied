@@ -385,18 +385,20 @@ struct SettingsView: View {
 
             Form {
                 Section("软件更新") {
-                    HStack {
+                    HStack(spacing: 8) {
                         Image(systemName: updateStatusSymbol)
                             .foregroundStyle(updateStatusColor)
                         Text(updateStatusText)
-                        Spacer()
-                        Button(updateService.status == .checking ? "正在检查…" : "检查更新") {
-                            updateService.checkManually()
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button(updateActionButtonTitle) {
+                            updateService.checkForUpdatesInteractively()
                         }
                         .disabled(updateService.status == .checking)
+                        .fixedSize()
                     }
 
-                    if let release = updateService.availableRelease {
+                    if !updateService.usesSparkle, let release = updateService.availableRelease {
                         Button("前往 GitHub 更新") {
                             NSWorkspace.shared.open(release.pageURL)
                         }
@@ -409,6 +411,15 @@ struct SettingsView: View {
                             updateService.setAutomaticRemindersEnabled(enabled)
                         }
                     ))
+
+                    if updateService.usesSparkle {
+                        Toggle("自动下载并准备更新", isOn: Binding(
+                            get: { updateService.automaticallyDownloadsUpdates },
+                            set: { enabled in
+                                updateService.setAutomaticallyDownloadsUpdates(enabled)
+                            }
+                        ))
+                    }
                 }
 
                 Section("支持与反馈") {
@@ -449,21 +460,46 @@ struct SettingsView: View {
         }
     }
 
+    private var updateActionButtonTitle: String {
+        if updateService.status == .checking {
+            return String(localized: "正在检查…")
+        }
+        if updateService.usesSparkle, updateService.availableRelease != nil {
+            return String(localized: "查看更新")
+        }
+        return String(localized: "检查更新")
+    }
+
     private var updateStatusText: String {
         switch updateService.status {
         case .idle:
-            String(localized: "尚未检查更新")
+            if let lastCheck = updateService.lastUpdateCheckDate {
+                return String(format: String(localized: "上次检查：%@"), Self.formatLastCheckDate(lastCheck))
+            }
+            return String(localized: "尚未检查更新")
         case .checking:
-            String(localized: "正在检查更新…")
+            return String(localized: "正在检查更新…")
         case .upToDate:
-            String(localized: "已是最新版本")
+            if let lastCheck = updateService.lastUpdateCheckDate {
+                return String(format: String(localized: "上次检查：%@"), Self.formatLastCheckDate(lastCheck))
+            }
+            return String(localized: "已是最新版本")
         case .noStableRelease:
-            String(localized: "当前没有稳定版本")
+            return String(localized: "当前没有稳定版本")
         case let .updateAvailable(version):
-            String(localized: "发现新版本 \(version.description)")
+            return String(localized: "发现新版本 \(version.description)")
         case let .manualFailure(message):
-            String(localized: "检查更新失败：") + message
+            return String(localized: "检查更新失败：") + message
         }
+    }
+
+    private static func formatLastCheckDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter.string(from: date)
     }
 
     private var updateStatusSymbol: String {
@@ -479,7 +515,8 @@ struct SettingsView: View {
         switch updateService.status {
         case .updateAvailable: .green
         case .manualFailure: .yellow
-        case .checking, .idle: .secondary
+        case .checking: .secondary
+        case .idle: updateService.lastUpdateCheckDate != nil ? .green : .secondary
         default: .green
         }
     }

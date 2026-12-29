@@ -103,9 +103,8 @@
 
 - 菜单栏图标可见性只由 App 的 `@AppStorage` 持有；`MenuBarExtra` 和设置页共用同一 `Binding`，不得在设置页重新声明独立 `@AppStorage`，避免关闭后被旧值写回。
 - 菜单栏和设置共享同一 UserDefaults；设置与关于入口（菜单栏、⌘,、弹窗和再次打开 App）统一经 `SettingsNavigation`，每次先激活 App 再调用 SwiftUI `openSettings` 打开或前置 Settings scene，不得只依赖设置页 `onAppear` 激活；桥接须独立于可隐藏的菜单栏图标。图标默认显示，隐藏和关闭设置窗口不得停止应用；菜单栏与设置的暂停开关共用 monitor 生命周期，启动时尊重已保存的暂停状态。有新版本时菜单项图标必须用 `Text(Image(...))` 内嵌，避免 `NSMenu` 把独立 `Image` 移到左侧。
-- 更新只检查 GitHub 最新稳定 Release：成功每天一次，失败一小时后重试；不做应用内安装。普通复制提示中的更新入口仅用于完整卡片。
-- 重要更新只由 Release 正文独立一行 `<!-- copied:important-update -->` 标记，不按版本号推断；自动提示服从现有更新提醒开关，实际展示成功后才持久记录最高已提示版本。标记与正文随版本缓存；独立提示窗不阻塞复制监听，正文语言与回退规则见 `DESIGN.md`。
-- `VERSION` 是构建版本单一来源，源码 `Info.plist` 两个版本字段保留占位符，由 `build.sh` 注入。Release 资产名固定为 `Copied-<VERSION>.dmg`，tag 为 `v<VERSION>`，标题为 `Copied v<VERSION> (macOS)`；正文格式遵循 `git-push` skill，发布后用 API 核对名字、大小和 SHA-256。
+- 更新内置 `Vendor/Sparkle/Sparkle.framework`（Sparkle 2.11.1，由 `build.sh` 拷贝至 `Contents/Frameworks/Sparkle.framework` 并按由内向外分层签名，保留不含 `--options runtime` 的 `Apple Development` 签名以维持 `osascript` 与 TCC 行为一致），通过 `Info.plist` 的 `SUFeedURL`（`raw.githubusercontent.com/OM-KEN/Copied/main/Copied-mac/appcast.xml`）与 `SUPublicEDKey` 检查更新、EdDSA 验签并支持应用内安装与增量补丁；启用温柔提醒，普通更新只点亮菜单栏、完整卡片与关于页入口且点击直达 Sparkle 更新窗，重要更新通过 `<sparkle:criticalUpdate>` 直接弹窗，更新重启后保持静默；非 Sparkle 模式保留用于单测及旧版 GitHub Release 正文 `<!-- copied:important-update -->` 兼容。普通复制提示中的更新入口仍仅用于完整卡片。
+- `VERSION` 是构建版本单一来源，源码 `Info.plist` 两个版本字段保留占位符，由 `build.sh` 注入。`create-dmg.sh` 直接产出 `.build/Copied-<VERSION>.dmg`（附带 `.sha256`）并校验挂载后的 `Sparkle.framework` 与深层签名；发版时运行 `./update-appcast.sh [--notes <说明.md>] [--critical]` 以钥匙串中的 `com.copied.app` EdDSA 密钥更新 `Copied-mac/appcast.xml`（存在历史 DMG 时同步生成 `.delta` 增量补丁随 DMG 上传）。Release 资产名固定为 `Copied-<VERSION>.dmg`，tag 为 `v<VERSION>`，标题为 `Copied v<VERSION> (macOS)`；正文格式遵循 `git-push` skill，发布后用 API 核对名字、大小和 SHA-256。
 - Release note 默认先由 Agent 提供中文初稿，用户修改并回传后，由 Agent 补充英文再发布；只有用户明确要求跳过审稿时才可直接拟稿发布。用户回传的中文保持原文，不擅自改写；英文只描述英文界面实际可用的功能。
 - 问题反馈只打开默认邮件 App 或 GitHub Issue 模板选择页，让用户检查并手动提交。邮件仅预填 Copied 版本、macOS 版本和芯片；不得附带剪贴板、路径、设置、日志、设备名或其他私人数据。
 - 菜单栏图标使用 `Copied.svg` 模板；App 图标同时依赖 `CFBundleIconName=Copied` 和 `CFBundleIconFile=Copied`。

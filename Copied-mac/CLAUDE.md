@@ -24,5 +24,5 @@
 - 按改动选用 `run-tests.sh` 内对应的编译和运行段落，保留编译参数及依赖。跨模块或发布前运行 `./run-tests.sh`。构建用 `./build.sh`，启动用 `open .build/Copied.app`。
 - 改动弹窗点击、焦点或视觉时，用合成内容实际触发相应场景，检查结果和相邻交互。系统特有现象先和原生最小示例对照。
 - 修改 Git 状态或创建 Release 前读取 `git-push` 技能。默认只处理 `Copied-mac/`，根目录两份 README 须逐文件取得本次授权。提交、推送、发布分别确认授权。
-- 打包用 `./create-dmg.sh`。保留仓库中的背景原图，发布前实际检查挂载后的布局。
+- 打包用 `./create-dmg.sh`（产出 `.build/Copied-<VERSION>.dmg` 及 `.sha256`），更新 Sparkle feed 用 `./update-appcast.sh [--notes <说明.md>] [--critical]`。保留仓库中的背景原图，发布前实际检查挂载后的布局。
 - Release Notes 先提供中文草稿，等 OM 确认或回传后补英文，除非明确要求跳过。保留回传的中文原文，英文只描述英文界面可用的功能。重要更新依赖正文标记，不按版本推断。发布后核对附件名称、大小和 SHA-256。

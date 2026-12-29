@@ -9,9 +9,18 @@ while IFS= read -r source; do
     mkdir -p "$fixture/$(dirname "$source")"
     touch "$fixture/$source"
 done < <(awk '/^SOURCES=\(/ { inside=1; next } inside && /^\)/ { exit } inside { print $1 }' build.sh)
-mkdir -p "$fixture/Copied.icon/Assets/nested" "$fixture/bin"
+mkdir -p "$fixture/Copied.icon/Assets/nested" "$fixture/bin" \
+    "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/Resources" \
+    "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/XPCServices/Installer.xpc" \
+    "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc" \
+    "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/Updater.app" \
+    "$fixture/Vendor/licenses"
 printf '1.0.0\n' > "$fixture/VERSION"
 printf 'first icon\n' > "$fixture/Copied.icon/Assets/nested/icon with spaces.svg"
+printf 'sparkle-bin\n' > "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/Sparkle"
+printf 'sparkle-plist\n' > "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/Resources/Info.plist"
+printf 'sparkle-autoupdate\n' > "$fixture/Vendor/Sparkle/Sparkle.framework/Versions/B/Autoupdate"
+printf 'sparkle-license\n' > "$fixture/Vendor/licenses/Sparkle-LICENSE.txt"
 touch "$fixture/Copied.icon/icon.json" "$fixture/Localizable.xcstrings" "$fixture/Copied.svg"
 cat > "$fixture/bin/swiftc" <<'STUB'
 #!/bin/bash
@@ -34,6 +43,8 @@ cd "$fixture"
 bash build.sh > build.log 2>&1
 [[ $(plutil -extract CFBundleShortVersionString raw .build/Copied.app/Contents/Info.plist) == 1.0.0 ]]
 [[ $(plutil -extract CFBundleVersion raw .build/Copied.app/Contents/Info.plist) == 1.0.0 ]]
+[[ -s .build/Copied.app/Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle ]]
+[[ -s .build/Copied.app/Contents/Resources/Licenses/Sparkle-LICENSE.txt ]]
 bash build.sh >> build.log 2>&1
 [[ $(wc -l < compilations) -eq 1 ]]
 printf 'changed icon\n' > "Copied.icon/Assets/nested/icon with spaces.svg"

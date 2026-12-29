@@ -18,6 +18,16 @@
 	<string>zh-Hans</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/OM-KEN/Copied/main/Copied-mac/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>n+0n0f6TBnNK3iHaQG2jnxpHZnrjBkMq5O0tueMxer8=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
 	<key>LSUIElement</key>
 	<true/>
 	<key>CFBundleIconName</key>

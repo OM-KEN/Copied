@@ -183,6 +183,9 @@ swiftc -O -parse-as-library \
     AppUpdateModels.swift \
     AppUpdateService.swift \
     Tests/AppUpdateServiceTests.swift \
+    -F Vendor/Sparkle \
+    -framework Sparkle \
+    -Xlinker -rpath -Xlinker "$(pwd -P)/Vendor/Sparkle" \
     -o "$TEST_BUILD_DIR/AppUpdateServiceTests"
 "$TEST_BUILD_DIR/AppUpdateServiceTests"
 
@@ -260,6 +263,9 @@ swiftc -O -parse-as-library \
 swiftc -O -D COPIED_TESTING -parse-as-library \
     *.swift Detectors/*.swift Tests/AppBehaviorTests.swift \
     -target arm64-apple-macosx14.0 \
+    -F Vendor/Sparkle \
+    -framework Sparkle \
+    -Xlinker -rpath -Xlinker "$(pwd -P)/Vendor/Sparkle" \
     -o "$TEST_BUILD_DIR/AppBehaviorTests"
 "$TEST_BUILD_DIR/AppBehaviorTests"
 "$TEST_BUILD_DIR/AppBehaviorTests" --toast-transitions

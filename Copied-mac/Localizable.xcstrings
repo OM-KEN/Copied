@@ -421,6 +421,20 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "更新提醒" } }
       }
     },
+    "自动下载并准备更新": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Automatically download updates" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "自动下载并准备更新" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "自動下載並準備更新" } }
+      }
+    },
+    "上次检查：%@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last checked: %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次检查：%@" } },
+        "zh-Hant": { "stringUnit": { "state": "translated", "value": "上次檢查：%@" } }
+      }
+    },
     "尚未检查更新": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Updates have not been checked yet." } },

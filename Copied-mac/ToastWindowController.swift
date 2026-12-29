@@ -788,7 +788,11 @@ final class ToastWindowController {
         case .editInTextEdit:
             handleEditInTextEdit()
         case .openUpdateAbout:
-            SettingsNavigation.openAboutFromToast()
+            if AppUpdateService.shared.usesSparkle {
+                AppUpdateService.shared.checkForUpdatesInteractively()
+            } else {
+                SettingsNavigation.openAboutFromToast()
+            }
         }
     }
 
