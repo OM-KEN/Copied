@@ -4,5 +4,33 @@
         <title>Copied</title>
         <link>https://github.com/OM-KEN/Copied/releases</link>
         <language>zh-Hans</language>
+        <item>
+            <title>3.6.2</title>
+            <pubDate>Wed, 30 Dec 2026 00:32:58 +0800</pubDate>
+            <link>https://github.com/OM-KEN/Copied/releases/tag/v3.6.2</link>
+            <sparkle:version>3.6.2</sparkle:version>
+            <sparkle:shortVersionString>3.6.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[## 新功能
+
+- 接入 [Sparkle](https://github.com/sparkle-project/Sparkle) 应用内更新，不用再去 GitHub 下载啦。
+
+## 修复
+
+- 修了某个应用更新或重启后复制来源还显示旧图标的问题。
+
+---
+
+## What's New
+
+- Added in-app updates powered by [Sparkle](https://github.com/sparkle-project/Sparkle) — no more manual downloads from GitHub.
+
+## Fixes
+
+- Fixed an issue where the copy source could still show a stale icon after an app was updated or restarted.
+]]></description>
+            <enclosure url="https://github.com/OM-KEN/Copied/releases/download/v3.6.2/Copied-3.6.2.dmg" length="4018485" type="application/octet-stream" sparkle:edSignature="NRMU38usiuHhGqYnoyJ4BL4YqHAQEHizBGVRvVXZpmcM1Lzoe4ODlE92202xkzaxFtwwoKQnWmrYZyDWjk6hCQ=="/>
+        </item>
     </channel>
 </rss>
